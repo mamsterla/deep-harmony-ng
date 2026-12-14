@@ -193,18 +193,25 @@ Map physical keys in the selected Harmony remote slot under the intended activit
 
 Select both **Deep Harmony NG Roon Controller** and its command. Adding the device to an activity does not create physical button bindings automatically.
 
-## Hattor / infrared volume control
+## Roadmap
 
-For external IR preamp volume, keep volume keys mapped directly to the Harmony device. Do not map them to the Roon controller unless the target Roon output reports a Roon volume control.
+### Configuration and setup
 
-Harmony-NG can learn IR codes:
+- Roon Settings UI for Hub URL, Harmony-NG PAT, bridge secret, and port.
+- Discover Hub activities and Roon zones from the UI, then create mappings without hand-editing JSON.
+- Connection tests that identify Hub authentication, bridge-token, activity-ID, and zone-mapping errors.
 
-1. Device Studio → target device → Commands → **Learn IR** / **Capture IR**.
-2. Point remote diagonally at the Hub top, about 5–8 cm away.
-3. Short-press the source remote button once.
-4. Test learned command before mapping it.
+### Diagnostics and reliability
 
-Learn both volume directions when possible. A learned code sends one captured frame per tap.
+- Clear command, activity, Hub connection, and bridge-authentication logs.
+- Roon Settings status view with last successful Hub poll and last controller command.
+- Exportable redacted diagnostic report.
+
+### Security and distribution
+
+- Guided PAT and bridge-secret setup.
+- Documentation for token rotation, restrictive file permissions, and trusted-LAN firewall rules.
+- Repeatable release packaging for the Pi extension and Harmony-NG plugin.
 
 ## Development
 
@@ -215,13 +222,39 @@ cd hub-plugin && make host
 
 `make host` is a local C syntax/warning check only. It does not create a Hub-installable binary.
 
-## Security
+## Security how-to
 
-- Keep `config.json` private; it contains Hub and bridge credentials.
-- Enable Hub authentication before using a PAT.
-- Use a dedicated admin PAT for this service and revoke it when no longer needed.
-- Restrict port `9876` to trusted LAN clients. The Hub plugin uses a shared bridge token.
-- Review a plugin archive before uploading: Harmony-NG plugins run as root on the Hub.
+### 1. Enable Harmony-NG authentication
+
+In Harmony-NG Web UI, open **System → User Accounts & Access Control**. Create an admin account and enable **Require authentication** before connecting this extension.
+
+### 2. Create a dedicated PAT
+
+In the same page, create a personal-access token named `Deep Harmony NG` with the `admin` role. The extension needs admin access to start/stop activities and send configured device commands. Copy the `pat_...` value when it is shown; it is displayed only once.
+
+Use that PAT only in `config.json`. Do not use an account password or share the PAT between unrelated integrations. Revoke and recreate it if the host is lost or compromised.
+
+### 3. Generate a bridge secret
+
+On the Pi:
+
+```sh
+openssl rand -hex 32
+```
+
+Set the result as `bridge.token` in `config.json`, then set the exact same value as `bridge_token` in every Deep Harmony NG controller device on the Hub. This token authorizes Hub-plugin requests to the Node bridge.
+
+### 4. Protect local configuration and network access
+
+```sh
+chmod 600 /opt/deep-harmony-ng/config.json
+```
+
+Keep port `9876` on a trusted LAN only. Do not expose it to the internet or forward it on a router. Review every Hub plugin archive before upload: Harmony-NG plugins run as root on the Hub.
+
+### 5. Rotate secrets
+
+To rotate a bridge secret, generate a new one, update `config.json`, restart the Pi service, then update each Hub controller device. To rotate a PAT, create the new PAT, update `config.json`, restart the service, verify it works, then revoke the old PAT.
 
 ## Credits
 
