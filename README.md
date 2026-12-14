@@ -4,7 +4,7 @@
 
 Deep Harmony NG connects [Roon](https://roon.app/) with [Harmony-NG](https://github.com/iranl/harmony-ng). It replaces the legacy Deep Harmony Roku/SSDP emulator with a native Harmony-NG plugin device placed directly in a Harmony activity.
 
-> Community project. Not affiliated with Roon Labs, Logitech, Hattor Audio, or Harmony-NG.
+> Community project. Not affiliated with Roon Labs, Logitech, or Harmony-NG.
 
 ## Features
 
@@ -44,41 +44,31 @@ The Hub plugin forwards remote/activity commands to the Raspberry Pi. The Pi ext
 ```sh
 git clone https://github.com/mamsterla/deep-harmony-ng.git
 cd deep-harmony-ng
-cp config.example.json config.json
-nano config.json
 npm ci --omit=dev
 npm test
 node src/index.js
 ```
 
-`config.json` is ignored by Git. Never commit Hub PATs or bridge tokens.
+No hand-written `config.json` is required. On first run, pair the extension in **Roon → Settings → Extensions**, then open its settings page.
 
-### Configuration
+### Guided configuration in Roon
 
-Example activity mapping:
+1. Enter Harmony-NG Hub URL, for example `http://192.168.0.17:8089`.
+2. Enter a dedicated Harmony-NG admin PAT.
+3. Generate a bridge secret on the Pi:
 
-```json
-{
-  "id": "9",
-  "name": "Listen to Roon",
-  "zone_id": "living-room",
-  "roon_zone_id": "1601...",
-  "roon_zone_name": "BACCH"
-}
-```
+   ```sh
+   openssl rand -hex 32
+   ```
 
-- `id`: actual Harmony-NG activity ID, from `GET /api/activities` or the Hub activity configuration.
-- `zone_id`: local mapping name. Use the same value in the Hub plugin device configuration.
-- `roon_zone_id`: stable Roon zone identifier. Prefer it over `roon_zone_name` when known.
-- `roon_zone_name`: visible Roon zone name; used only if `roon_zone_id` is absent.
+4. Paste the bridge secret and select the bridge port (default `9876`), then save.
+5. Reopen Roon Settings. The extension discovers Harmony-NG activities.
+6. For each mapping, select a Harmony activity and a Roon zone. Set a controller zone ID such as `living-room`.
+7. Use the same controller zone ID as the `zone_id` field in the Hub plugin device.
 
-Generate a bridge token:
+The extension stores its configuration locally in ignored `config.json`, together with Roon pairing state. Never commit or share this file.
 
-```sh
-openssl rand -hex 32
-```
-
-For Harmony-NG, create an **admin PAT** in **System → User Accounts & Access Control → Personal Access Tokens**. Use the returned `pat_...` token in `hubs[].token`; do not use an account password.
+For Harmony-NG, create an **admin PAT** in **System → User Accounts & Access Control → Personal Access Tokens**. Use the returned `pat_...` token; do not use an account password.
 
 ### systemd service
 
@@ -206,6 +196,38 @@ Select both **Deep Harmony NG Roon Controller** and its command. Adding the devi
 - Clear command, activity, Hub connection, and bridge-authentication logs.
 - Roon Settings status view with last successful Hub poll and last controller command.
 - Exportable redacted diagnostic report.
+
+## Troubleshooting
+
+### Extension does not appear in Roon
+
+Confirm the service is running and that Pi and Roon Core are on the same LAN:
+
+```sh
+systemctl status deep-harmony-ng
+journalctl -u deep-harmony-ng -f
+```
+
+### Activities are not listed in Roon Settings
+
+Verify Hub URL and PAT, save settings, then reopen the settings page. The PAT requires the `admin` role. Confirm the Hub API responds from the Pi:
+
+```sh
+curl -H "Authorization: Bearer pat_..." http://HUB_IP:8089/api/activities
+```
+
+### Hub button does not control Roon
+
+Check all of these:
+
+- Hub plugin is running.
+- Hub controller device `bridge_host`, `bridge_port`, `bridge_token`, and `zone_id` match Roon Settings.
+- Activity start/stop sequences and physical button maps target the controller device and intended command.
+- `journalctl -u deep-harmony-ng -f` shows either `Bridge command` or a precise bridge error.
+
+### Hub plugin starts then crashes
+
+Build the plugin for its reported platform. A `v4` Hub needs the 2017.05 toolchain; a `v4-time64` Hub needs 2026.08-1. A wrong uClibc ABI can cause immediate `SIGSEGV`.
 
 ### Security and distribution
 

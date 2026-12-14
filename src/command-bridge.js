@@ -8,10 +8,11 @@ const TRANSPORT_ACTIONS = new Map([
 ]);
 
 class CommandBridge {
-    constructor({ token, resolveZone, transport }) {
+    constructor({ token, resolveZone, transport, onEvent = () => {} }) {
         this.token = token;
         this.resolveZone = resolveZone;
         this.transport = transport;
+        this.onEvent = onEvent;
     }
 
     async dispatch(event) {
@@ -43,10 +44,14 @@ class CommandBridge {
             try {
                 const event = await readJson(req);
                 await this.dispatch(event);
-                console.log(`Bridge command: zone=${event.zone_id} command=${event.command} action=${event.action || "tap"}`);
+                const message = `Bridge command: zone=${event.zone_id} command=${event.command} action=${event.action || "tap"}`;
+                console.log(message);
+                this.onEvent("info", message);
                 respond(res, 202, { ok: true });
             } catch (error) {
-                console.error(`Bridge command failed: ${error.message}`);
+                const message = `Bridge command failed: ${error.message}`;
+                console.error(message);
+                this.onEvent("error", message);
                 respond(res, 400, { ok: false, error: error.message });
             }
         });

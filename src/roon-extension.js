@@ -5,8 +5,10 @@ const RoonApiStatus = require("node-roon-api-status");
 const RoonApiTransport = require("node-roon-api-transport");
 const RoonApiVolumeControl = require("node-roon-api-volume-control");
 const RoonApiSourceControl = require("node-roon-api-source-control");
+const { isConfigured } = require("./config");
 const { HarmonyClient } = require("./harmony-client");
 const { CommandBridge } = require("./command-bridge");
+const { SettingsUi } = require("./settings-ui");
 
 class DeepHarmonyNg {
     constructor(config) {
@@ -14,12 +16,13 @@ class DeepHarmonyNg {
         this.core = undefined;
         this.zones = new Map();
         this.activityByZone = new Map();
-        this.clients = new Map(config.hubs.map(hub => [hub.id, new HarmonyClient(hub)]));
+        this.clients = new Map();
+        this.events = [];
 
         this.roon = new RoonApi({
             extension_id: "org.deep-harmony-ng.controller",
             display_name: "Deep Harmony NG",
-            display_version: "0.1.2",
+            display_version: "0.2.0",
             publisher: "Deep Harmony NG",
             email: "noreply@example.invalid",
             website: "https://github.com/mamsterla/deep-harmony-ng",
@@ -29,14 +32,33 @@ class DeepHarmonyNg {
         this.status = new RoonApiStatus(this.roon);
         this.volume = new RoonApiVolumeControl(this.roon);
         this.source = new RoonApiSourceControl(this.roon);
+        this.settings = new SettingsUi(this);
         this.roon.init_services({
             required_services: [RoonApiTransport],
-            provided_services: [this.status, this.volume, this.source],
+            provided_services: [this.status, this.volume, this.source, this.settings.service],
         });
+        this.configureClients();
+    }
+
+    record(level, message) {
+        const event = { at: new Date().toISOString(), level, message };
+        this.events.push(event);
+        if (this.events.length > 50) this.events.shift();
+        return event;
     }
 
     start() {
         this.roon.start_discovery();
+        if (isConfigured(this.config)) this.startBridge();
+        else this.status.set_status("Setup required: open Roon Settings → Extensions → Deep Harmony NG", true);
+    }
+
+    configureClients() {
+        this.clients = new Map((this.config.hubs || []).map(hub => [hub.id, new HarmonyClient(hub)]));
+    }
+
+    startBridge() {
+        if (this.bridgeServer || !isConfigured(this.config)) return;
         this.bridgeServer = new CommandBridge({
             token: this.config.bridge.token,
             resolveZone: zoneId => this.resolveRoonZone(zoneId),
@@ -44,9 +66,40 @@ class DeepHarmonyNg {
                 if (!this.core) throw new Error("Roon Core is not paired");
                 return this.core.services.RoonApiTransport[property](...args);
             }}),
+            onEvent: (level, message) => this.record(level, message),
         }).createServer();
         this.bridgeServer.listen(this.config.bridge.port, this.config.bridge.host || "0.0.0.0");
-        this.status.set_status("Waiting for Roon Core pairing", false);
+        this.record("info", `Bridge listening on ${this.config.bridge.host || "0.0.0.0"}:${this.config.bridge.port}`);
+    }
+
+    stopBridge() {
+        if (!this.bridgeServer) return;
+        this.bridgeServer.close();
+        this.bridgeServer = undefined;
+    }
+
+    clearControls() {
+        for (const entry of this.activityByZone.values()) {
+            entry.sourceController?.destroy();
+            entry.volumeController?.destroy();
+        }
+        this.activityByZone.clear();
+    }
+
+    async applyConfig(config) {
+        clearInterval(this.pollTimer);
+        this.stopBridge();
+        this.clearControls();
+        this.config = config;
+        this.configureClients();
+        this.startBridge();
+        if (this.core) {
+            this.registerControls();
+            await this.refreshActivities();
+            this.pollTimer = setInterval(() => this.refreshActivities(), 5000);
+        }
+        this.status.set_status("Configuration saved", false);
+        this.record("info", "Configuration saved from Roon Settings");
     }
 
     onCorePaired(core) {
@@ -54,16 +107,19 @@ class DeepHarmonyNg {
         const transport = core.services.RoonApiTransport;
         transport.subscribe_zones((_command, data) => this.captureZones(data));
         transport.get_zones((_error, data) => this.captureZones(data || {}));
-        this.registerControls();
-        this.refreshActivities();
-        this.pollTimer = setInterval(() => this.refreshActivities(), 5000);
-        this.status.set_status("Connected to Roon Core", false);
+        if (isConfigured(this.config)) {
+            this.registerControls();
+            this.refreshActivities();
+            this.pollTimer = setInterval(() => this.refreshActivities(), 5000);
+            this.status.set_status("Connected to Roon Core", false);
+        }
     }
 
     onCoreUnpaired() {
         this.core = undefined;
         clearInterval(this.pollTimer);
         this.status.set_status("Roon Core unpaired", true);
+        this.record("error", "Roon Core unpaired");
     }
 
     captureZones(data = {}) {
@@ -100,7 +156,7 @@ class DeepHarmonyNg {
                             await client.sendCommand({ deviceId: volume.device_id, command });
                         }
                     }),
-                    set_mute: async (req) => complete(req, () => client.sendCommand({ deviceId: volume.device_id, command: volume.mute_command })),
+                    set_mute: async req => complete(req, () => client.sendCommand({ deviceId: volume.device_id, command: volume.mute_command })),
                 });
             }
             this.activityByZone.set(activity.zone_id, { hub, activity, sourceController, volumeController });
@@ -116,7 +172,9 @@ class DeepHarmonyNg {
                     entry.sourceController.update_state({ status: current.activity === entry.activity.id ? "selected" : "deselected" });
                 }
             } catch (error) {
-                this.status.set_status(`Cannot reach Harmony-NG Hub ${hubId}: ${error.message}`, true);
+                const message = `Cannot reach Harmony-NG Hub ${hubId}: ${error.message}`;
+                this.status.set_status(message, true);
+                this.record("error", message);
             }
         }
     }

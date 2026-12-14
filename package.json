@@ -1,6 +1,6 @@
 {
   "name": "deep-harmony-ng",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Roon integration for Harmony-NG activities and native plugin controls",
   "main": "src/index.js",
   "scripts": {
