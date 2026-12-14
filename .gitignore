@@ -1,0 +1,5 @@
+node_modules/
+config.json
+hub-plugin/bin/
+hub-plugin/*.tar.gz
+.pi-subagents/

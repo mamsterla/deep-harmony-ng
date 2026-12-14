@@ -1,0 +1,38 @@
+{
+  "id": "deep-harmony-ng",
+  "name": "Deep Harmony NG Bridge",
+  "version": "0.1.2",
+  "author": "Deep Harmony NG",
+  "description": "Routes Harmony-NG activity and remote commands to Deep Harmony NG on a Raspberry Pi.",
+  "homepage": "https://github.com/mamsterla/deep-harmony-ng",
+  "entrypoint": "bin/deep_harmony_ng",
+  "min_harmony_version": "4.0.0",
+  "platform": "v4",
+  "device_definition": {
+    "device_type": "deep_harmony_ng",
+    "display_name": "Deep Harmony NG Roon Controller",
+    "config_fields": [
+      { "key": "bridge_host", "label": "Raspberry Pi address", "type": "string", "placeholder": "192.168.1.20" },
+      { "key": "bridge_port", "label": "Bridge port", "type": "number", "default": 9876 },
+      { "key": "bridge_token", "label": "Bridge token", "type": "password" },
+      { "key": "zone_id", "label": "Roon zone ID", "type": "string", "placeholder": "1601dce8..." }
+    ],
+    "default_commands": [
+      { "name": "PowerOn", "keyCode": "PLUGIN:deep-harmony-ng:PowerOn" },
+      { "name": "PowerOff", "keyCode": "PLUGIN:deep-harmony-ng:PowerOff" },
+      { "name": "Play", "keyCode": "PLUGIN:deep-harmony-ng:Play" },
+      { "name": "Pause", "keyCode": "PLUGIN:deep-harmony-ng:Pause" },
+      { "name": "Stop", "keyCode": "PLUGIN:deep-harmony-ng:Stop" },
+      { "name": "Next", "keyCode": "PLUGIN:deep-harmony-ng:Next" },
+      { "name": "Previous", "keyCode": "PLUGIN:deep-harmony-ng:Previous" },
+      { "name": "SkipForward", "keyCode": "PLUGIN:deep-harmony-ng:SkipForward" },
+      { "name": "SkipBack", "keyCode": "PLUGIN:deep-harmony-ng:SkipBack" },
+      { "name": "VolumeUp", "keyCode": "PLUGIN:deep-harmony-ng:VolumeUp" },
+      { "name": "VolumeDown", "keyCode": "PLUGIN:deep-harmony-ng:VolumeDown" },
+      { "name": "Mute", "keyCode": "PLUGIN:deep-harmony-ng:Mute" },
+      { "name": "Shuffle", "keyCode": "PLUGIN:deep-harmony-ng:Shuffle" },
+      { "name": "Loop", "keyCode": "PLUGIN:deep-harmony-ng:Loop" },
+      { "name": "AutoRadio", "keyCode": "PLUGIN:deep-harmony-ng:AutoRadio" }
+    ]
+  }
+}
