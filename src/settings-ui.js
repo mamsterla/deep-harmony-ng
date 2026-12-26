@@ -54,9 +54,7 @@ class SettingsUi {
             const number = index + 1;
             values[`mapping_${number}_activity`] = activity?.id || "";
             values[`mapping_${number}_zone_id`] = activity?.zone_id || "";
-            values[`mapping_${number}_zone`] = activity?.roon_zone_id
-                ? { zone_id: activity.roon_zone_id, display_name: activity.roon_zone_name || activity.roon_zone_id }
-                : null;
+            values[`mapping_${number}_zone`] = activity?.roon_zone_id || "";
         }
         return values;
     }
@@ -64,6 +62,22 @@ class SettingsUi {
     layout(values) {
         const activityValues = [{ title: "Not mapped", value: "" }].concat(
             this.activities.map(activity => ({ title: `${activity.name} (ID ${activity.id})`, value: String(activity.id) })),
+        );
+        // Roon Settings has no native "zone" item type. Use a dropdown of transport
+        // zones and retain configured zones while the transport subscription catches up.
+        const zones = new Map();
+        for (const zone of this.extension.zones?.values() || []) {
+            if (zone?.zone_id) zones.set(zone.zone_id, zone.display_name || zone.zone_id);
+        }
+        for (const hub of this.extension.config.hubs || []) for (const activity of hub.activities || []) {
+            if (activity.roon_zone_id && !zones.has(activity.roon_zone_id)) {
+                zones.set(activity.roon_zone_id, activity.roon_zone_name || activity.roon_zone_id);
+            }
+        }
+        const zoneValues = [{ title: "Select Roon zone", value: "" }].concat(
+            [...zones.entries()]
+                .sort(([, left], [, right]) => left.localeCompare(right))
+                .map(([zoneId, name]) => ({ title: name, value: zoneId })),
         );
         const layout = [
             { type: "string", title: "Harmony-NG Hub URL", subtitle: "Example: http://192.168.0.17:8089", setting: "hub_url" },
@@ -75,7 +89,7 @@ class SettingsUi {
         for (let index = 0; index < MAX_MAPPINGS; index++) {
             const number = index + 1;
             layout.push({ type: "dropdown", title: `Mapping ${number}: Harmony activity`, values: activityValues, setting: `mapping_${number}_activity` });
-            layout.push({ type: "zone", title: `Mapping ${number}: Roon zone`, setting: `mapping_${number}_zone` });
+            layout.push({ type: "dropdown", title: `Mapping ${number}: Roon zone`, values: zoneValues, setting: `mapping_${number}_zone` });
             layout.push({ type: "string", title: `Mapping ${number}: controller zone ID`, subtitle: "Copy this value to the Hub plugin device zone_id field.", setting: `mapping_${number}_zone_id` });
         }
         return { values, layout, has_error: false };
@@ -92,17 +106,21 @@ class SettingsUi {
         for (let index = 0; index < MAX_MAPPINGS; index++) {
             const number = index + 1;
             const id = String(values[`mapping_${number}_activity`] || "").trim();
-            const zone = values[`mapping_${number}_zone`];
+            const selectedZoneId = String(values[`mapping_${number}_zone`] || "").trim();
             if (!id) continue;
-            if (!zone?.zone_id) throw new Error(`Mapping ${number} needs a Roon zone`);
+            if (!selectedZoneId) throw new Error(`Mapping ${number} needs a Roon zone`);
             const old = previous.get(id) || {};
+            const zone = this.extension.zones?.get(selectedZoneId);
+            if (!zone && old.roon_zone_id !== selectedZoneId) {
+                throw new Error(`Mapping ${number} has an unknown Roon zone`);
+            }
             activities.push({
                 ...old,
                 id,
                 name: activityNames.get(id) || old.name || `Harmony activity ${id}`,
                 zone_id: String(values[`mapping_${number}_zone_id`] || old.zone_id || `activity-${id}`).trim(),
-                roon_zone_id: zone.zone_id,
-                roon_zone_name: zone.display_name || old.roon_zone_name || zone.zone_id,
+                roon_zone_id: selectedZoneId,
+                roon_zone_name: zone?.display_name || old.roon_zone_name || selectedZoneId,
             });
         }
         const config = {

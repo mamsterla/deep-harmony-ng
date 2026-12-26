@@ -1,6 +1,6 @@
-# Build for the Hub's reported plugin platform. Current Hub: v4/uClibc-ng 1.0.24.
-# Use TOOLCHAIN_VER=2026.08-1 only for a v4-time64 Hub.
-TOOLCHAIN_VER ?= 2017.05
+# Build for the v4-time64 Hub platform (uClibc-ng 1.0.59).
+# This package manifest targets v4-time64; use the matching 2026.08-1 toolchain.
+TOOLCHAIN_VER ?= 2026.08-1
 HARMONY_NG_DIR ?= ../../harmony-ng
 ifeq ($(TOOLCHAIN_VER),2017.05)
 TOOLCHAIN_DIR ?= $(HARMONY_NG_DIR)/build/toolchains/mips32--uclibc--stable

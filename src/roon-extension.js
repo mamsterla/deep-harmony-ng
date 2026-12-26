@@ -22,7 +22,7 @@ class DeepHarmonyNg {
         this.roon = new RoonApi({
             extension_id: "org.deep-harmony-ng.controller",
             display_name: "Deep Harmony NG",
-            display_version: "0.2.0",
+            display_version: "0.3.0",
             publisher: "Deep Harmony NG",
             email: "noreply@example.invalid",
             website: "https://github.com/mamsterla/deep-harmony-ng",
